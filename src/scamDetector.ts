@@ -1,7 +1,13 @@
 /**
- * Local, rule-based scam risk analyser for ScamShield (English + Hindi/Hinglish).
+ * Local, rule-based scam risk analyser for DivyaDrishti (English + Hindi/Hinglish).
  *
- * Everything runs on-device — no backend or external APIs are used.
+ * Context-aware OTP handling:
+ *   - Mentioning "OTP" or "do not share your OTP" alone does NOT raise risk.
+ *   - Routine OTP notifications without other red flags stay Low risk.
+ *   - Requests to share, send, reply with, or enter an OTP are strong warnings.
+ *   - High risk requires multiple warning signs or a dangerous request paired
+ *     with another clear risk indicator — never one isolated keyword.
+ *
  * Note for Devanagari regex matching: JavaScript `\b` does NOT work reliably
  * with Hindi/Devanagari characters, so Hindi phrases are matched without `\b`.
  */
@@ -36,6 +42,8 @@ export interface ScanResult {
   signals: RiskSignal[];
   checklistIds: string[];
   isShortInput: boolean;
+  isRoutineOtp: boolean;
+  hasReassuringOtpWarning: boolean;
 }
 
 export interface InputValidation {
@@ -50,7 +58,7 @@ interface RiskRule {
   weight: number;
   severity: RiskLevel;
   pattern: RegExp;
-  filterMatch?: (match: string) => boolean;
+  filterMatch?: (match: string, fullText: string, index: number) => boolean;
 }
 
 // ---------- Editable settings ----------
@@ -90,18 +98,89 @@ function isLikelyUpiId(value: string): boolean {
   return true;
 }
 
+// ---------- Context detectors (English + Hindi/Hinglish) ----------
+
+const OTP_MENTION_RE =
+  /\b(otp|one[- ]time password|one[- ]time code|verification code|login code|security code|o\.?t\.?p)\b|ओटीपी|सत्यापन कोड|वन[- ]?टाइम पासवर्ड|वन[- ]?टाइम कोड/i;
+
+const REASSURING_DO_NOT_SHARE_RE =
+  /\b(do not share|don'?t share|never share|do not disclose|don'?t disclose|do not forward|don'?t forward|never tell|do not give|don'?t give|bank never asks|we never ask|valid for \d+|expires? in \d+)\b|साझा न करें|शेयर न करें|किसी को न बताएं|किसी के साथ साझा न करें|किसी के साथ शेयर न करें|किसी को मत बताएं|फॉरवर्ड न करें|कभी नहीं मांगता|बैंक कभी नहीं|के लिए मान्य|share na kare|kisi ko na bataye|mat bataye/i;
+
+const NEGATION_BEFORE_EN_RE =
+  /\b(do not|don'?t|never|no one|not|won'?t|will not|does not|doesn'?t)\b[^.!?\n]{0,28}$/i;
+
+const NEGATION_AFTER_HI_RE = /^[^.!?\n।]{0,18}(न करें|न बताएं|न भेजें|न दें|मत बताएं|मत दें|मत भेजें|नहीं मांगता|नहीं मांगते|na kare|mat bataye|na bataye)/i;
+
+function isNegatedSecretMention(fullText: string, index: number, matchLen: number): boolean {
+  const before = fullText.slice(Math.max(0, index - 42), index);
+  const after = fullText.slice(index + matchLen, index + matchLen + 26);
+
+  if (NEGATION_BEFORE_EN_RE.test(before)) return true;
+  if (NEGATION_AFTER_HI_RE.test(after)) return true;
+  // Also catch Hindi "कृपया इसे साझा न करें" where match itself sits just before "न करें"
+  const matchedAndAfter = fullText.slice(index, index + matchLen + 20);
+  if (/(न करें|न बताएं|न भेजें|न दें|मत दें|मत बताएं|नहीं मांगता|नहीं मांगते)/.test(matchedAndAfter)) {
+    return true;
+  }
+  return false;
+}
+
+// Signals that count as direct dangerous requests (not merely weak mentions).
+const STRONG_REQUEST_IDS = new Set([
+  'otp-request',
+  'sensitive-info',
+  'unfamiliar-upi-or-account',
+  'unexpected-payment',
+  'hard-to-reverse-payment',
+  'suspicious-link',
+  'app-install',
+  'secrecy',
+]);
+
+// Signals that are weak/context-only when isolated by themselves.
+const WEAK_CONTEXT_ONLY_IDS = new Set([
+  'impersonation-claim',
+  'generic-link',
+]);
+
 // ---------- Editable English + Hindi/Hinglish rules ----------
 
 export const RISK_RULES: RiskRule[] = [
   {
-    id: 'sensitive-info',
-    label: 'Asks for OTPs, PINs, passwords, or account details',
+    id: 'otp-request',
+    label: 'Asks you to share, send, or enter an OTP or code',
     explanation:
-      'Genuine banks and payment apps do not ask you to share secret codes, passwords, or account details inside a message.',
+      'Real banks and payment apps warn you not to share OTPs. Asking you to reply with, read out, or enter an OTP is a strong warning sign.',
+    weight: 42,
+    severity: 'high',
+    pattern:
+      /\b(?:share|send|reply with|tell|read out|forward|give|enter|provide|submit|confirm|type|dictate)\s+(?:us\s+|me\s+|him\s+|her\s+|the caller\s+)?(?:your\s+|the\s+|this\s+)?(?:otp|one[- ]time (?:password|code)|verification code|login code|security code|o\.?t\.?p)\b|\b(?:otp|one[- ]time (?:password|code)|verification code|o\.?t\.?p)\s+(?:is needed|required|to verify|to cancel|to stop|to unblock|to claim|to receive|for verification|to keep)\b|\b(?:otp|code)\s+(?:bhejo|bhej do|bataye|batao|bata do|share kare|dena|de do|enter kare)\b|(?:ओटीपी|otp|कोड|सत्यापन कोड).{0,16}(?:बताएं|भेजें|साझा करें|शेयर करें|दर्ज करें|डालें|दें|बताओ|भेजो|दे दो|चाहिए)|(?:बताएं|भेजें|साझा करें|शेयर करें|दर्ज करें|डालें).{0,16}(?:ओटीपी|otp|सत्यापन कोड)/gi,
+    filterMatch: (_match, fullText, index) => {
+      return !isNegatedSecretMention(fullText, index, _match.length);
+    },
+  },
+  {
+    id: 'app-install',
+    label: 'Asks to install a remote-access or unknown app',
+    explanation:
+      'Apps like AnyDesk, TeamViewer, or unknown APKs can let someone view or control your device and see your OTPs.',
+    weight: 30,
+    severity: 'high',
+    pattern:
+      /\b(anydesk|teamviewer|quicksupport|rustdesk|remote[- ]access app|screen[- ]?share app|install (?:this |the )?(?:app|apk|file)|download (?:this |the )?(?:app|apk))\b|रिमोट[- ]एक्सेस ऐप|एनीडेस्क|टीमव्यूअर|स्क्रीन शेयर|ऐप इंस्टॉल करें|ऐप डाउनलोड करें|APK डाउनलोड/gi,
+  },
+  {
+    id: 'sensitive-info',
+    label: 'Asks for PINs, passwords, CVV, or account details',
+    explanation:
+      'Genuine banks and payment apps do not ask you to share secret PINs, passwords, or account details inside a message.',
     weight: 40,
     severity: 'high',
     pattern:
-      /\b(otp|one[- ]time password|upi pin|atm pin|mpin|pin|cvv|cvc|passcode|password|login details|card number|security code|bank details|account details|net ?banking|aadhaar|pan number|ssn|o\.?t\.?p)\b|ओटीपी|यूपीआई पिन|पिन डालें|पिन दर्ज|पासवर्ड|सीवीवी|कार्ड नंबर|बैंक विवरण|खाता विवरण|खाते की जानकारी|आधार नंबर|पैन नंबर|पिन बताएं/gi,
+      /\b(upi pin|atm pin|mpin|cvv|cvc|passcode|(?<!one[- ]time )password|login details|card number|bank details|account details|net ?banking|aadhaar|pan number|ssn)\b|यूपीआई पिन|पिन डालें|पिन दर्ज|पासवर्ड|सीवीवी|कार्ड नंबर|बैंक विवरण|खाता विवरण|खाते की जानकारी|आधार नंबर|पैन नंबर|पिन बताएं/gi,
+    filterMatch: (match, fullText, index) => {
+      return !isNegatedSecretMention(fullText, index, match.length);
+    },
   },
   {
     id: 'unfamiliar-upi-or-account',
@@ -192,11 +271,12 @@ export const RISK_RULES: RiskRule[] = [
     id: 'secrecy',
     label: 'Asks you to keep the message secret',
     explanation:
-      'Being told not to tell anyone is a warning sign that someone may be trying to stop you from getting a second opinion.',
+      'Being told to hide a payment request from family or friends is a warning sign that someone is trying to isolate you.',
     weight: 26,
     severity: 'high',
+    // Explicitly does NOT match reassuring "do not share your OTP/PIN/code with anyone" warnings!
     pattern:
-      /\b(do not tell|don't tell|keep this (a )?secret|don't share with anyone|do not inform|confidentially only)\b|किसी को न बताएं|किसी को मत बताना|गुप्त रखें|किसी से साझा न करें/gi,
+      /\b(keep this (?:a )?secret|do not tell (?:your |anyone about (?:this|the) (?:payment|transfer|call))|don'?t tell (?:your |anyone about (?:this|the) (?:payment|transfer|call))|do not inform (?:your |family|bank|police)|confidentially only|stay on the call)\b|किसी को मत बताना|परिवार को न बताएं|पुलिस को न बताएं|गुप्त रखें|कॉल मत काटना/gi,
   },
   {
     id: 'unofficial-contact',
@@ -233,14 +313,21 @@ export const SAMPLE_MESSAGES = LOCALIZED_SAMPLES.map((s) => ({
 
 function extractMatches(text: string, rule: RiskRule): string[] {
   const unique = new Set<string>();
-  const rawMatches = text.match(rule.pattern);
-  if (!rawMatches) return [];
+  // Create a fresh global regex so exec indices are exact and never stale.
+  const flags = rule.pattern.flags.includes('g')
+    ? rule.pattern.flags
+    : `${rule.pattern.flags}g`;
+  const regex = new RegExp(rule.pattern.source, flags);
 
-  for (const match of rawMatches) {
-    const cleaned = match.trim();
+  let match: RegExpExecArray | null;
+  while ((match = regex.exec(text)) !== null) {
+    const cleaned = match[0].trim();
     if (!cleaned) continue;
-    if (rule.filterMatch && !rule.filterMatch(cleaned)) continue;
+    if (rule.filterMatch && !rule.filterMatch(cleaned, text, match.index)) {
+      continue;
+    }
     unique.add(cleaned);
+    if (match[0].length === 0) regex.lastIndex++;
   }
 
   return Array.from(unique).slice(0, INPUT_SETTINGS.maxMatchesPerReason);
@@ -293,7 +380,8 @@ function classifyCategory(
   if (
     ids.has('impersonation-claim') ||
     ids.has('unofficial-contact') ||
-    (ids.has('sensitive-info') && level !== 'low')
+    ids.has('app-install') ||
+    ((ids.has('otp-request') || ids.has('sensitive-info')) && level !== 'low')
   ) {
     return 'impersonation';
   }
@@ -307,11 +395,17 @@ function classifyCategory(
   return level === 'low' ? 'general_payment' : 'payment_request';
 }
 
-function buildChecklistIds(signals: RiskSignal[], level: RiskLevel): string[] {
+function buildChecklistIds(
+  signals: RiskSignal[],
+  level: RiskLevel,
+  isRoutineOtp: boolean,
+): string[] {
   const ids = new Set(signals.map((s) => s.id));
   const list: string[] = [];
 
-  if (ids.has('sensitive-info')) list.push('no_otp_pin');
+  if (isRoutineOtp || ids.has('otp-request') || ids.has('sensitive-info')) {
+    list.push('no_otp_pin');
+  }
   if (ids.has('suspicious-link') || ids.has('generic-link')) list.push('no_links');
   if (ids.has('unexpected-payment') || ids.has('prize-refund-parcel-claim')) {
     list.push('no_pay_to_receive');
@@ -326,7 +420,7 @@ function buildChecklistIds(signals: RiskSignal[], level: RiskLevel): string[] {
     list.push('verify_official');
     if (level === 'high') list.push('block_report');
   } else {
-    list.push('confirm_sender');
+    if (!isRoutineOtp) list.push('confirm_sender');
     list.push('verify_official');
   }
 
@@ -344,8 +438,8 @@ export function validateMessageInput(
     return { status: 'empty', message: t.emptyError };
   }
 
-  // If the text already triggers a rule, let the user see the report right away.
-  if (findSignals(trimmed).length > 0) {
+  // If the text already triggers a rule or looks like an OTP notice, let it proceed.
+  if (findSignals(trimmed).length > 0 || OTP_MENTION_RE.test(trimmed)) {
     return { status: 'ok', message: '' };
   }
 
@@ -375,25 +469,54 @@ export function validateMessageInput(
   return { status: 'ok', message: '' };
 }
 
-/** Analyses pasted message text locally in English and Hindi. */
+/** Analyses pasted message text locally in English and Hindi with context-aware OTP logic. */
 export function analyzeMessage(rawMessage: string): ScanResult {
   const message = rawMessage.trim();
-  const signals = findSignals(message);
+  const rawSignals = findSignals(message);
+  const mentionsOtp = OTP_MENTION_RE.test(message);
+  const hasReassuringOtpWarning =
+    mentionsOtp && REASSURING_DO_NOT_SHARE_RE.test(message);
+
+  // Check if any real red flag (beyond a plain bank name mention) is present.
+  const substantiveSignals = rawSignals.filter(
+    (s) => !WEAK_CONTEXT_ONLY_IDS.has(s.id),
+  );
+  const hasStrongRequest = rawSignals.some((s) => STRONG_REQUEST_IDS.has(s.id));
+
+  // A routine OTP notification: mentions OTP, has NO substantive scam signals.
+  const isRoutineOtp = mentionsOtp && substantiveSignals.length === 0;
+
+  // On a routine OTP notification, drop lone benign bank-name matches so it stays Low (0).
+  const signals = isRoutineOtp ? [] : rawSignals;
+
   const rawScore = signals.reduce((total, s) => total + s.weight, 0);
-  const score = Math.min(100, rawScore);
+  let score = Math.min(100, rawScore);
+
+  // Guarantee: one isolated keyword/signal NEVER produces High risk.
+  const qualifiesForHigh =
+    score >= RISK_THRESHOLDS.high &&
+    signals.length >= 2 &&
+    (hasStrongRequest || substantiveSignals.length >= 2);
 
   let level: RiskLevel = 'low';
   let levelLabel: RiskLevelLabel = 'Low';
-  if (score >= RISK_THRESHOLDS.high) {
+
+  if (qualifiesForHigh) {
     level = 'high';
     levelLabel = 'High';
-  } else if (score >= RISK_THRESHOLDS.medium) {
+  } else if (score >= RISK_THRESHOLDS.medium && signals.length >= 1) {
     level = 'medium';
     levelLabel = 'Medium';
+    // Keep capped below High threshold when not meeting multi-signal High gate.
+    score = Math.min(score, RISK_THRESHOLDS.high - 1);
+  } else if (signals.length === 1 && WEAK_CONTEXT_ONLY_IDS.has(signals[0].id)) {
+    // One isolated weak mention stays Low.
+    level = 'low';
+    levelLabel = 'Low';
   }
 
   const category = classifyCategory(message, signals, level);
-  const checklistIds = buildChecklistIds(signals, level);
+  const checklistIds = buildChecklistIds(signals, level, isRoutineOtp);
   const wordCount = message.split(/\s+/).filter(Boolean).length;
   const isShortInput =
     message.length < INPUT_SETTINGS.minRecommendedLength || wordCount < 3;
@@ -407,5 +530,7 @@ export function analyzeMessage(rawMessage: string): ScanResult {
     signals,
     checklistIds,
     isShortInput,
+    isRoutineOtp,
+    hasReassuringOtpWarning,
   };
 }

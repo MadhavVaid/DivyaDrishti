@@ -23,14 +23,34 @@ export interface RuleTranslation {
 }
 
 export const RULE_TEXT: Record<string, RuleTranslation> = {
-  'sensitive-info': {
+  'otp-request': {
     label: {
-      en: 'Asks for OTPs, PINs, passwords, or account details',
-      hi: 'OTP, PIN, पासवर्ड या खाते की जानकारी मांगता है',
+      en: 'Asks you to share, send, or enter an OTP or code',
+      hi: 'OTP या कोड साझा करने, भेजने या दर्ज करने को कहता है',
     },
     explanation: {
-      en: 'Genuine banks and payment apps do not ask you to share secret codes, passwords, or account details inside a message.',
-      hi: 'असली बैंक और पेमेंट ऐप कभी भी मैसेज में OTP, PIN, पासवर्ड या बैंक विवरण नहीं मांगते।',
+      en: 'Real banks and payment apps warn you not to share OTPs. Asking you to reply with, read out, or enter an OTP is a strong warning sign.',
+      hi: 'असली बैंक और पेमेंट ऐप OTP साझा न करने की चेतावनी देते हैं। OTP बताने, भेजने या दर्ज करने की मांग एक मजबूत चेतावनी संकेत है।',
+    },
+  },
+  'app-install': {
+    label: {
+      en: 'Asks to install a remote-access or unknown app',
+      hi: 'रिमोट-एक्सेस या अनजान ऐप इंस्टॉल करने को कहता है',
+    },
+    explanation: {
+      en: 'Apps like AnyDesk, TeamViewer, or unknown APKs can let someone view or control your device and see your OTPs.',
+      hi: 'AnyDesk, TeamViewer या अनजान APK ऐप किसी और को आपकी स्क्रीन देखने या नियंत्रित करने और OTP देखने की अनुमति दे सकते हैं।',
+    },
+  },
+  'sensitive-info': {
+    label: {
+      en: 'Asks for PINs, passwords, CVV, or account details',
+      hi: 'PIN, पासवर्ड, CVV या खाते की जानकारी मांगता है',
+    },
+    explanation: {
+      en: 'Genuine banks and payment apps do not ask you to share secret PINs, passwords, or account details inside a message.',
+      hi: 'असली बैंक और पेमेंट ऐप कभी भी मैसेज में PIN, पासवर्ड या बैंक विवरण नहीं मांगते।',
     },
   },
   'unfamiliar-upi-or-account': {
@@ -582,11 +602,16 @@ export const UI_TEXT = {
     riskLowBadge: 'Low risk',
     riskMediumBadge: 'Medium risk',
     riskHighBadge: 'High risk',
-    riskLowHeadline: 'No common warning signs found',
+    riskLowHeadline: 'No strong warning signs found',
     riskMediumHeadline: 'Possible warning signs found',
     riskHighHeadline: 'Possible strong warning signs found',
     riskLowSummary:
-      'Our local rules did not spot common scam patterns here. This does not guarantee a message is genuine, so stay mindful with unexpected money requests.',
+      'Our local rules did not spot strong scam patterns here. This does not guarantee a message is genuine, so stay mindful with unexpected messages.',
+    otpRoutineBadge: 'Routine OTP message',
+    otpUnexpectedAdvice:
+      'Don’t share the code. If you didn’t request it, ignore the message and check your account through its official app.',
+    otpRoutineSummary:
+      'This looks like a standard one-time code notification with a warning not to share it. No other strong warning signs were found.',
     riskMediumSummary:
       'A few phrases in this message deserve a second look. This check does not prove the message is unsafe, so pause and verify who sent it.',
     riskHighSummary:
@@ -749,11 +774,16 @@ export const UI_TEXT = {
     riskLowBadge: 'कम जोखिम',
     riskMediumBadge: 'मध्यम जोखिम',
     riskHighBadge: 'उच्च जोखिम',
-    riskLowHeadline: 'कोई आम चेतावनी संकेत नहीं मिले',
+    riskLowHeadline: 'कोई मजबूत चेतावनी संकेत नहीं मिले',
     riskMediumHeadline: 'संभावित चेतावनी संकेत मिले',
     riskHighHeadline: 'संभावित मजबूत चेतावनी संकेत मिले',
     riskLowSummary:
-      'हमारे स्थानीय नियमों को यहाँ कोई आम ठगी पैटर्न नहीं मिला। फिर भी यह गारंटी नहीं है कि मैसेज असली है, इसलिए अनजान पैसों की मांग पर सतर्क रहें।',
+      'हमारे स्थानीय नियमों को यहाँ कोई मजबूत ठगी पैटर्न नहीं मिला। फिर भी यह गारंटी नहीं है कि मैसेज असली है, इसलिए अनजान मैसेज पर सतर्क रहें।',
+    otpRoutineBadge: 'सामान्य OTP सूचना',
+    otpUnexpectedAdvice:
+      'यह कोड साझा न करें। अगर आपने इसका अनुरोध नहीं किया है, तो इस मैसेज को अनदेखा करें और आधिकारिक ऐप से अपना खाता जांचें।',
+    otpRoutineSummary:
+      'यह साझा न करने की चेतावनी वाला एक सामान्य वन-टाइम कोड मैसेज दिखता है। कोई अन्य मजबूत चेतावनी संकेत नहीं मिला।',
     riskMediumSummary:
       'इस मैसेज के कुछ हिस्से दोबारा जांचने लायक हैं। यह जांच साबित नहीं करती कि मैसेज नकली है, इसलिए रुकें और पुष्टि करें।',
     riskHighSummary:

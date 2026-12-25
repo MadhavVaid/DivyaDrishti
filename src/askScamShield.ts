@@ -233,10 +233,13 @@ export function buildChatAnswer(
         }
         return `इसे ${levelLabel} (${result.score}/100) और “${categoryName}” इसलिए दिखाया गया क्योंकि इसमें ${result.signals.length} संभावित चेतावनी संकेत मिले: ${topReasons.join('; ')}। यह केवल संकेत हैं, पक्का प्रमाण नहीं।`;
       case 'otp_pin': {
-        const mentioned = signalIds.has('sensitive-info');
+        const mentioned =
+          signalIds.has('otp-request') || signalIds.has('sensitive-info');
         const note = mentioned
           ? 'इस मैसेज में गुप्त कोड या खाते की जानकारी की मांग दिखी।'
-          : 'भले ही इस मैसेज में OTP नहीं मांगा गया हो, फिर भी सावधान रहना जरूरी है।';
+          : result.isRoutineOtp
+            ? 'यह सामान्य OTP सूचना लगती है — साझा न करने की चेतावनी का पालन करें।'
+            : 'भले ही इस मैसेज में OTP नहीं मांगा गया हो, फिर भी सावधान रहना जरूरी है।';
         return `${note} OTP, UPI PIN या पासवर्ड किसी के साथ साझा करने से वह आपके खाते में लॉग इन कर सकता है या पैसे ट्रांसफर कर सकता है। असली बैंक इन्हें मैसेज में कभी नहीं मांगते।`;
       }
       case 'verify_sender': {
@@ -299,10 +302,13 @@ export function buildChatAnswer(
       }
       return `It received ${levelLabel} (${result.score}/100) under “${categoryName}” because ${result.signals.length} possible warning ${result.signals.length === 1 ? 'sign was' : 'signs were'} spotted: ${topReasons.join('; ')}. These are warning signs, not proof.`;
     case 'otp_pin': {
-      const mentioned = signalIds.has('sensitive-info');
+      const mentioned =
+        signalIds.has('otp-request') || signalIds.has('sensitive-info');
       const lead = mentioned
         ? 'This message appears to ask for a secret code or account details.'
-        : 'Even if this message did not ask for an OTP, it is a key safety rule.';
+        : result.isRoutineOtp
+          ? 'This looks like a routine OTP notification — do not share it, and ignore it if you did not request it.'
+          : 'Even if this message did not ask for an OTP, it is a key safety rule.';
       return `${lead} An OTP, UPI PIN, or password can let someone log into your account or approve a real transfer. Genuine banks and payment apps do not ask for them by message.`;
     }
     case 'verify_sender': {

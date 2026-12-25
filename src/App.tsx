@@ -974,7 +974,9 @@ function App() {
                       <span className="category-tag">
                         <TagIcon className="mini-icon" />
                         <span className="sr-only">{t.categoryCaption}: </span>
-                        {CATEGORY_LABELS[result.category][lang]}
+                        {result.isRoutineOtp
+                          ? t.otpRoutineBadge
+                          : CATEGORY_LABELS[result.category][lang]}
                       </span>
                       <span className="result-count">
                         {result.signals.length === 0
@@ -993,8 +995,15 @@ function App() {
                       {getLevelHeadline(result.level)}
                     </h1>
                     <p className="result-summary-text">
-                      {getLevelSummary(result.level)}
+                      {result.isRoutineOtp
+                        ? t.otpRoutineSummary
+                        : getLevelSummary(result.level)}
                     </p>
+                    {result.isRoutineOtp && (
+                      <p className="otp-routine-note">
+                        {t.otpUnexpectedAdvice}
+                      </p>
+                    )}
                     {result.isShortInput && (
                       <p className="short-note">{t.shortNote}</p>
                     )}

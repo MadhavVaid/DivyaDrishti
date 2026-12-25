@@ -1243,6 +1243,17 @@ a:focus-visible {
   font-size: 0.82rem;
 }
 
+.otp-routine-note {
+  margin: 0.65rem 0 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 4px;
+  background: var(--low-soft);
+  border: 1px solid var(--low-border);
+  color: var(--ink);
+  font-size: 0.85rem;
+  line-height: 1.48;
+}
+
 /* Integrated recommended next step band */
 
 .next-step-band {
