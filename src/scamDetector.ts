@@ -104,12 +104,13 @@ const OTP_MENTION_RE =
   /\b(otp|one[- ]time password|one[- ]time code|verification code|login code|security code|o\.?t\.?p)\b|ओटीपी|सत्यापन कोड|वन[- ]?टाइम पासवर्ड|वन[- ]?टाइम कोड/i;
 
 const REASSURING_DO_NOT_SHARE_RE =
-  /\b(do not share|don'?t share|never share|do not disclose|don'?t disclose|do not forward|don'?t forward|never tell|do not give|don'?t give|bank never asks|we never ask|valid for \d+|expires? in \d+)\b|साझा न करें|शेयर न करें|किसी को न बताएं|किसी के साथ साझा न करें|किसी के साथ शेयर न करें|किसी को मत बताएं|फॉरवर्ड न करें|कभी नहीं मांगता|बैंक कभी नहीं|के लिए मान्य|share na kare|kisi ko na bataye|mat bataye/i;
+  /\b(do not share|don'?t share|never share|do not disclose|don'?t disclose|do not forward|don'?t forward|never tell|do not give|don'?t give|bank never asks|we never ask|valid for \d+|expires? in \d+|share mat kar(?:o|e|en)|mat batana|mat batao|na bataye|na batana|share na kar(?:o|e|en)|kisi ko na bata)\b|साझा न करें|शेयर न करें|किसी को न बताएं|किसी के साथ साझा न करें|किसी के साथ शेयर न करें|किसी को मत बताएं|फॉरवर्ड न करें|कभी नहीं मांगता|बैंक कभी नहीं|के लिए मान्य/i;
 
 const NEGATION_BEFORE_EN_RE =
-  /\b(do not|don'?t|never|no one|not|won'?t|will not|does not|doesn'?t)\b[^.!?\n]{0,28}$/i;
+  /\b(do not|don'?t|never|no one|not|won'?t|will not|does not|doesn'?t|mat|na|nahi)\b[^.!?\n]{0,28}$/i;
 
-const NEGATION_AFTER_HI_RE = /^[^.!?\n।]{0,18}(न करें|न बताएं|न भेजें|न दें|मत बताएं|मत दें|मत भेजें|नहीं मांगता|नहीं मांगते|na kare|mat bataye|na bataye)/i;
+const NEGATION_AFTER_HI_RE =
+  /^[^.!?\n।]{0,20}(न करें|न बताएं|न भेजें|न दें|मत बताएं|मत दें|मत भेजें|नहीं मांगता|नहीं मांगते|na kar(?:o|e|en)|mat kar(?:o|e|en)|mat batay?e|mat batana|mat batao|na batay?e|na batana|na bhej(?:o|e)|mat bhej(?:o|e))/i;
 
 function isNegatedSecretMention(fullText: string, index: number, matchLen: number): boolean {
   const before = fullText.slice(Math.max(0, index - 42), index);
@@ -119,7 +120,11 @@ function isNegatedSecretMention(fullText: string, index: number, matchLen: numbe
   if (NEGATION_AFTER_HI_RE.test(after)) return true;
   // Also catch Hindi "कृपया इसे साझा न करें" where match itself sits just before "न करें"
   const matchedAndAfter = fullText.slice(index, index + matchLen + 20);
-  if (/(न करें|न बताएं|न भेजें|न दें|मत दें|मत बताएं|नहीं मांगता|नहीं मांगते)/.test(matchedAndAfter)) {
+  if (
+    /(न करें|न बताएं|न भेजें|न दें|मत दें|मत बताएं|नहीं मांगता|नहीं मांगते|mat bhej|mat bata|na bata|share mat|share na)/i.test(
+      matchedAndAfter,
+    )
+  ) {
     return true;
   }
   return false;
@@ -154,7 +159,7 @@ export const RISK_RULES: RiskRule[] = [
     weight: 42,
     severity: 'high',
     pattern:
-      /\b(?:share|send|reply with|tell|read out|forward|give|enter|provide|submit|confirm|type|dictate)\s+(?:us\s+|me\s+|him\s+|her\s+|the caller\s+)?(?:your\s+|the\s+|this\s+)?(?:otp|one[- ]time (?:password|code)|verification code|login code|security code|o\.?t\.?p)\b|\b(?:otp|one[- ]time (?:password|code)|verification code|o\.?t\.?p)\s+(?:is needed|required|to verify|to cancel|to stop|to unblock|to claim|to receive|for verification|to keep)\b|\b(?:otp|code)\s+(?:bhejo|bhej do|bataye|batao|bata do|share kare|dena|de do|enter kare)\b|(?:ओटीपी|otp|कोड|सत्यापन कोड).{0,16}(?:बताएं|भेजें|साझा करें|शेयर करें|दर्ज करें|डालें|दें|बताओ|भेजो|दे दो|चाहिए)|(?:बताएं|भेजें|साझा करें|शेयर करें|दर्ज करें|डालें).{0,16}(?:ओटीपी|otp|सत्यापन कोड)/gi,
+      /\b(?:share|send|reply with|tell|read out|forward|give|enter|provide|submit|confirm|type|dictate)\s+(?:us\s+|me\s+|him\s+|her\s+|the caller\s+)?(?:your\s+|the\s+|this\s+)?(?:otp|one[- ]time (?:password|code)|verification code|login code|security code|o\.?t\.?p)\b|\b(?:otp|one[- ]time (?:password|code)|verification code|o\.?t\.?p)\s+(?:is needed|required|to verify|to cancel|to stop|to unblock|to claim|to receive|for verification|to keep)\b|\b(?:otp|code)\s+(?:bhejo|bhej do|bataye|batao|bata do|bataiye|batana|share kar(?:o|e|en)|dena|de do|enter kar(?:o|e)|daalo|dalo)\b|(?:ओटीपी|otp|कोड|सत्यापन कोड).{0,16}(?:बताएं|भेजें|साझा करें|शेयर करें|दर्ज करें|डालें|दें|बताओ|भेजो|दे दो|चाहिए)|(?:बताएं|भेजें|साझा करें|शेयर करें|दर्ज करें|डालें).{0,16}(?:ओटीपी|otp|सत्यापन कोड)/gi,
     filterMatch: (_match, fullText, index) => {
       return !isNegatedSecretMention(fullText, index, _match.length);
     },
@@ -177,7 +182,7 @@ export const RISK_RULES: RiskRule[] = [
     weight: 40,
     severity: 'high',
     pattern:
-      /\b(upi pin|atm pin|mpin|cvv|cvc|passcode|(?<!one[- ]time )password|login details|card number|bank details|account details|net ?banking|aadhaar|pan number|ssn)\b|यूपीआई पिन|पिन डालें|पिन दर्ज|पासवर्ड|सीवीवी|कार्ड नंबर|बैंक विवरण|खाता विवरण|खाते की जानकारी|आधार नंबर|पैन नंबर|पिन बताएं/gi,
+      /\b(upi pin|atm pin|mpin|cvv|cvc|passcode|(?<!one[- ]time )password|login details|card number|card details|bank details|account details|net ?banking|aadhaar|pan number|ssn|pin (?:batao|bhejo|daalo|dalo|bataiye)|password (?:batao|bhejo)|cvv (?:batao|bhejo))\b|यूपीआई पिन|पिन डालें|पिन दर्ज|पासवर्ड|सीवीवी|कार्ड नंबर|बैंक विवरण|खाता विवरण|खाते की जानकारी|आधार नंबर|पैन नंबर|पिन बताएं/gi,
     filterMatch: (match, fullText, index) => {
       return !isNegatedSecretMention(fullText, index, match.length);
     },
@@ -206,7 +211,7 @@ export const RISK_RULES: RiskRule[] = [
     weight: 24,
     severity: 'medium',
     pattern:
-      /\b(pay now|pay immediately|send money|transfer now|approve (the )?(payment )?request|enter (your )?pin to receive|pay .{0,25}(to claim|to receive|to unlock|to release)|processing fee|refund fee|release fee|advance fee|penalty fee|overdue bill|electricity.{0,20}(disconnect|cut)|clear (your )?dues|paise bhejo|bhugtan kare)\b|पैसे भेजें|तुरंत भुगतान|अभी भुगतान|फीस भरें|बकाया चुकाएं|जुर्माना भरें|भुगतान करें|बिजली बिल बकाया/gi,
+      /\b(pay now|pay immediately|send money|transfer now|approve (the )?(payment )?request|enter (your )?pin to receive|pay .{0,25}(to claim|to receive|to unlock|to release)|processing fee|refund fee|release fee|advance fee|penalty fee|overdue bill|electricity.{0,20}(disconnect|cut)|clear (your )?dues|paise bhejo|rupaye bhejo|paise transfer|fee bharo|fees bharo|bhugtan kar(?:o|e))\b|पैसे भेजें|तुरंत भुगतान|अभी भुगतान|फीस भरें|बकाया चुकाएं|जुर्माना भरें|भुगतान करें|बिजली बिल बकाया/gi,
   },
   {
     id: 'hard-to-reverse-payment',
@@ -245,7 +250,7 @@ export const RISK_RULES: RiskRule[] = [
     weight: 22,
     severity: 'medium',
     pattern:
-      /\b(urgent|immediately|right now|act now|within \d+ ?(min|mins|minute|minutes|hr|hrs|hour|hours)|last chance|final warning|expire[sd]? today|legal action|arrest|penalty|disconnect(?:ed)? tonight|today only|turant|abhi)\b|तुरंत ध्यान दें|तुरंत|अंतिम चेतावनी|कानूनी कार्रवाई|आज ही|अभी करें|वरना.{0,20}बंद|घंटे में|मिनट में|जल्दी करें|तुरंत पाने/gi,
+      /\b(urgent|immediately|right now|act now|within \d+ ?(min|mins|minute|minutes|hr|hrs|hour|hours)|last chance|final warning|expire[sd]? today|legal action|arrest|penalty|disconnect(?:ed)? tonight|today only|turant|abhi ke abhi|jaldi kar(?:o|e)|jaldi bhejo|aakhri mauka|aaj hi|warna band)\b|तुरंत ध्यान दें|तुरंत|अंतिम चेतावनी|कानूनी कार्रवाई|आज ही|अभी करें|वरना.{0,20}बंद|घंटे में|मिनट में|जल्दी करें|तुरंत पाने/gi,
   },
   {
     id: 'account-blocking-claim',
@@ -255,7 +260,7 @@ export const RISK_RULES: RiskRule[] = [
     weight: 20,
     severity: 'medium',
     pattern:
-      /\b(account (will be |has been |is )?(blocked|suspended|deactivated|frozen|locked|closed)|kyc (is )?(expired|pending|incomplete|update)|sim (will be )?(blocked|deactivated)|khata band|kyc khatam)\b|खाता बंद|बैंक खाता.{0,18}बंद|खाता ब्लॉक|खाता निलंबित|KYC खत्म|केवाईसी खत्म|केवाईसी अधूरी|सिम बंद|खाता चालू रखने/gi,
+      /\b(account (will be |has been |is )?(blocked|suspended|deactivated|frozen|locked|closed)|keep (?:your )?(?:bank )?account (?:open|active|safe)|kyc (is )?(expired|pending|incomplete|update)|sim (will be )?(blocked|deactivated)|khata band|account band|band ho jayega|block ho jayega|suspend ho jayega|kyc khatam)\b|खाता बंद|बैंक खाता.{0,18}बंद|खाता ब्लॉक|खाता निलंबित|KYC खत्म|केवाईसी खत्म|केवाईसी अधूरी|सिम बंद|खाता चालू रखने/gi,
   },
   {
     id: 'prize-refund-parcel-claim',
@@ -296,7 +301,7 @@ export const RISK_RULES: RiskRule[] = [
     weight: 12,
     severity: 'low',
     pattern:
-      /\b(bank alert|customer care|support team|fraud department|income tax|irs|police|customs|sbi|hdfc|icici|paytm|phonepe|gpay|paypal|zelle|venmo)\b|बैंक सपोर्ट|कस्टमर केयर|सपोर्ट टीम|आयकर|पुलिस|भारतीय बैंक|बैंक अधिकारी/gi,
+      /\b(bank alert|bank support|bank officer|bank adhikari|bank se bol|customer care|customer support|support team|fraud department|income tax|irs|police|customs|sbi|hdfc|icici|paytm|phonepe|gpay|paypal|zelle|venmo)\b|बैंक सपोर्ट|कस्टमर केयर|सपोर्ट टीम|आयकर|पुलिस|भारतीय बैंक|बैंक अधिकारी/gi,
   },
 ];
 

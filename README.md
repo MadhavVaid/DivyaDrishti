@@ -1,4 +1,3 @@
-﻿# DivyaDrishti
 # DivyaDrishti
 
 **See the signs. Stay safe.**
@@ -7,38 +6,44 @@
 
 Something feels off? Take a closer look.
 
-DivyaDrishti is a hackathon prototype that helps people understand suspicious SMS messages, WhatsApp texts, emails, and payment requests. It highlights possible warning signs, explains why they may matter, and offers practical guidance on what to do next.
+DivyaDrishti is a payment-safety prototype that helps people understand suspicious SMS messages, WhatsApp texts, emails, and payment requests. It highlights possible warning signs locally, explains why they may matter, and offers practical guidance on what to do next.
 
 ## Features
 
-- **Message checker:** Analyses pasted messages for common scam warning signs.
-- **Context-aware OTP checks:** An OTP mention alone is not treated as proof of a scam. The surrounding message and its requests matter.
-- **Plain-language results:** Shows a risk level, possible warning signs, and a suggested next step.
-- **English and Hindi:** Switch the interface language.
-- **Scam Safety Chat:** Get guidance about scams, suspicious messages or calls, and suspicious links.
-- **What-if guidance:** Explore possible consequences of actions such as sharing an OTP or verifying a request first.
-- **Example scan:** See how a fictional message is analysed.
-- **Recent checks:** Review checks saved in the current browser.
+- **Local message checker:** Analyses pasted messages on-device using context-aware English, Hindi, and Roman Hindi rules. Never uses an external AI API to decide risk scores.
+- **Context-aware OTP checks:** Mentioning “OTP” or a routine “do not share” notice does not increase risk by itself. High risk requires a direct dangerous request or multiple independent warning signs.
+- **Plain-language results:** Shows a risk level, score, category, highlighted phrases, safety checklist, safer reply comparison, and “What if I reply?” simulator.
+- **English & Hindi:** Switch interface language (and light/dark mode) anytime while keeping your pasted message unchanged.
+- **Scam Safety Chat (with optional Google Gemini AI):** Persistent floating 3-path chatbot with instant local guided flows and optional Google Gemini responses via `/api/chat` (`@google/genai`) for open-ended safety questions — with automatic fallback to local answers if AI is not configured or unavailable.
+- **Recent checks:** Local browser history (`localStorage`) with reopen and clear controls.
 
-## How to use it
+## Environment variables (Gemini AI chat)
 
-1. Paste a message you’re unsure about.
-2. Select **Check a payment message**.
-3. Review the possible warning signs and suggested next step.
-4. Open **Scam Safety Chat** for general guidance or help with a suspicious message or link.
+Open-ended questions in **Scam Safety Chat** call the server-side Vercel Function at `api/chat.ts`, which uses the official Google Gen AI JavaScript SDK (`@google/genai`).
 
-## Run locally
+Configure these **server-side** environment variables (never prefix with `VITE_`):
 
-Make sure Node.js and npm are installed, then run:
+| Variable | Description |
+| --- | --- |
+| `GEMINI_API_KEY` | Your Google AI Studio / Gemini API key |
+| `GEMINI_MODEL` | Configurable Gemini text model name (defaults to `gemini-flash-latest`) |
 
-```bash
-npm install
-npm run dev
-```
+### Local setup
+1. Run the frontend locally with:
+   ```bash
+   npm install
+   npm run dev
+   ```
+   No `vercel dev` command is required for local testing. When `/api/chat` is not running locally, **Scam Safety Chat** automatically falls back to its built-in local FAQ guide.
+2. If you keep local environment variables in `.env.local`, it is ignored by Git and must never be committed. Do not put any real API key in source files or `VITE_` variables.
 
-Open the local URL shown in the terminal.
+### Vercel deployment setup
+1. Open your project in the **Vercel Dashboard**.
+2. Go to **Settings → Environment Variables**.
+3. Add `GEMINI_API_KEY` (required) and optionally `GEMINI_MODEL` (defaults to `gemini-flash-latest`) for **Production** (and **Preview** if desired).
+4. Push your changes to `main` (or trigger a redeploy) so the `/api/chat` serverless function picks up the variables.
 
-To create a production build:
+### Build
 
 ```bash
 npm run build
@@ -46,9 +51,9 @@ npm run build
 
 ## Privacy and limitations
 
-Message analysis and chatbot guidance run locally in the browser. Recent checks are stored in that browser. DivyaDrishti does not verify a sender’s identity, guarantee whether a message is genuine, move money, or submit reports.
-
-Treat results as guidance, not certainty. Never share real OTPs, PINs, passwords, or full card details.
+- **Message checker:** Always runs **100% locally in your browser**. Pasted messages are never automatically sent to Gemini or any server. Recent checks are stored only in that browser.
+- **Scam Safety Chat:** When `/api/chat` is configured with `GEMINI_API_KEY`, chatbot messages (and minimal chat context) are sent to Google Gemini to generate replies. Do not paste real OTPs, PINs, passwords, or full card/financial details into chat.
+- Treat results and chat responses as general safety guidance — never as a guarantee or verification of a sender’s identity.
 
 ## Hackathon track
 

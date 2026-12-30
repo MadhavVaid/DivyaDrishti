@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   CHAT_CHROME,
+  containsSensitiveDetails,
   createInitialSession,
   handleUserMessage,
   handleUserSelection,
@@ -17,6 +18,7 @@ interface ScamSafetyChatProps {
 }
 
 type WidgetState = 'closed' | 'minimized' | 'open';
+type FallbackStatus = 'none' | 'not_configured' | 'rate_limit' | 'unavailable';
 
 interface TranscriptEntry {
   id: string;
@@ -27,9 +29,14 @@ interface TranscriptEntry {
   selectedOption?: ChatOption;
   /** True if user's typed message was masked for safety. */
   isMaskedSensitive?: boolean;
-  /** Structured bot reply (updates cleanly on EN/HI switch). */
+  /** Structured local bot reply (updates cleanly on EN/HI switch). */
   reply?: BotReply;
+  /** Plain-text AI reply returned by /api/chat (Gemini). */
+  aiText?: string;
+  source?: 'local' | 'gemini';
 }
+
+const MAX_CHAT_CHARS = 600;
 
 export function ScamSafetyChat({ lang }: ScamSafetyChatProps) {
   const c = CHAT_CHROME[lang];
@@ -37,15 +44,30 @@ export function ScamSafetyChat({ lang }: ScamSafetyChatProps) {
   const [session, setSession] = useState<ChatSession>(createInitialSession);
   const [entries, setEntries] = useState<TranscriptEntry[]>([]);
   const [draft, setDraft] = useState('');
-  const [showEmptyHint, setShowEmptyHint] = useState(false);
+  const [hint, setHint] = useState<'none' | 'empty' | 'too_long'>('none');
+  const [isLoading, setIsLoading] = useState(false);
+  const [fallbackStatus, setFallbackStatus] = useState<FallbackStatus>('none');
 
   const launcherRef = useRef<HTMLButtonElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const scrollBodyRef = useRef<HTMLDivElement | null>(null);
+  const abortRef = useRef<AbortController | null>(null);
 
   const isOpen = widgetState === 'open';
   const hasConversation = entries.length > 0;
   const activePathLabel = c.pathLabels[session.path];
+
+  const cancelPendingRequest = () => {
+    if (abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+    setIsLoading(false);
+  };
+
+  useEffect(() => {
+    return () => cancelPendingRequest();
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -57,7 +79,7 @@ export function ScamSafetyChat({ lang }: ScamSafetyChatProps) {
     if (isOpen && scrollBodyRef.current) {
       scrollBodyRef.current.scrollTop = scrollBodyRef.current.scrollHeight;
     }
-  }, [entries.length, isOpen]);
+  }, [entries.length, isLoading, isOpen]);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -65,7 +87,7 @@ export function ScamSafetyChat({ lang }: ScamSafetyChatProps) {
       if (event.key === 'Escape') {
         event.preventDefault();
         setWidgetState(hasConversation ? 'minimized' : 'closed');
-        setShowEmptyHint(false);
+        setHint('none');
         window.setTimeout(() => {
           launcherRef.current?.focus({ preventScroll: true });
         }, 0);
@@ -77,62 +99,190 @@ export function ScamSafetyChat({ lang }: ScamSafetyChatProps) {
 
   const handleMinimize = () => {
     setWidgetState('minimized');
-    setShowEmptyHint(false);
+    setHint('none');
     window.setTimeout(() => {
       launcherRef.current?.focus({ preventScroll: true });
     }, 0);
   };
 
   const handleClose = () => {
+    cancelPendingRequest();
     setWidgetState('closed');
     setDraft('');
-    setShowEmptyHint(false);
+    setHint('none');
     window.setTimeout(() => {
       launcherRef.current?.focus({ preventScroll: true });
     }, 0);
   };
 
   const handleStartOver = () => {
+    cancelPendingRequest();
     setSession(createInitialSession());
     setEntries([]);
     setDraft('');
-    setShowEmptyHint(false);
+    setHint('none');
+    setFallbackStatus('none');
     inputRef.current?.focus();
   };
 
   const pickOption = (option: ChatOption) => {
+    cancelPendingRequest();
     const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
     const outcome = handleUserSelection(option, session);
     setSession(outcome.session);
-    setShowEmptyHint(false);
+    setHint('none');
     setEntries((prev) => [
       ...prev,
       { id: `u-${stamp}`, role: 'user', selectedOption: option },
-      { id: `a-${stamp}`, role: 'assistant', reply: outcome.reply },
+      { id: `a-${stamp}`, role: 'assistant', reply: outcome.reply, source: 'local' },
     ]);
   };
 
-  const submitTyped = (event: FormEvent<HTMLFormElement>) => {
+  const appendLocalFallback = (
+    stamp: string,
+    trimmed: string,
+    nextStatus: FallbackStatus,
+  ) => {
+    const localOutcome = handleUserMessage(trimmed, session);
+    setSession(localOutcome.session);
+    setFallbackStatus(nextStatus);
+    setEntries((prev) => [
+      ...prev,
+      {
+        id: `a-${stamp}`,
+        role: 'assistant',
+        reply: localOutcome.reply,
+        source: 'local',
+      },
+    ]);
+  };
+
+  const submitTyped = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (isLoading) return;
+
     const trimmed = draft.trim();
     if (!trimmed) {
-      setShowEmptyHint(true);
+      setHint('empty');
+      inputRef.current?.focus();
+      return;
+    }
+
+    if (trimmed.length > MAX_CHAT_CHARS) {
+      setHint('too_long');
       inputRef.current?.focus();
       return;
     }
 
     const stamp = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
-    const outcome = handleUserMessage(trimmed, session);
-    setSession(outcome.session);
-    setShowEmptyHint(false);
+
+    // Client-side guard: never send sensitive-looking codes/numbers to /api/chat.
+    if (containsSensitiveDetails(trimmed)) {
+      const safeOutcome = handleUserMessage(trimmed, session);
+      setSession(safeOutcome.session);
+      setHint('none');
+      setDraft('');
+      setEntries((prev) => [
+        ...prev,
+        { id: `u-${stamp}`, role: 'user', isMaskedSensitive: true },
+        {
+          id: `a-${stamp}`,
+          role: 'assistant',
+          reply: safeOutcome.reply,
+          source: 'local',
+        },
+      ]);
+      return;
+    }
+
+    // Build minimal conversation history (chat turns ONLY — never the scam checker text).
+    const recentHistory = entries
+      .slice(-6)
+      .map((entry) => {
+        if (entry.role === 'user') {
+          if (entry.isMaskedSensitive) return null;
+          const text = entry.selectedOption
+            ? entry.selectedOption.label[lang]
+            : entry.rawText ?? '';
+          return text ? { role: 'user' as const, text: text.slice(0, 400) } : null;
+        }
+        const text = entry.aiText ?? entry.reply?.text[lang] ?? '';
+        return text
+          ? { role: 'assistant' as const, text: text.slice(0, 400) }
+          : null;
+      })
+      .filter((item): item is { role: 'user' | 'assistant'; text: string } => item !== null);
+
+    setHint('none');
     setDraft('');
     setEntries((prev) => [
       ...prev,
-      outcome.isSensitive
-        ? { id: `u-${stamp}`, role: 'user', isMaskedSensitive: true }
-        : { id: `u-${stamp}`, role: 'user', rawText: trimmed },
-      { id: `a-${stamp}`, role: 'assistant', reply: outcome.reply },
+      { id: `u-${stamp}`, role: 'user', rawText: trimmed },
     ]);
+    setIsLoading(true);
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          message: trimmed,
+          language: lang,
+          path: session.path,
+          context: {
+            receivedChannel: session.receivedChannel,
+            receivedAction: session.receivedAction,
+            linkOutcome: session.linkOutcome,
+          },
+          history: recentHistory,
+        }),
+        signal: controller.signal,
+      });
+
+      if (controller.signal.aborted) return;
+
+      const data = (await res.json().catch(() => ({}))) as {
+        reply?: unknown;
+        error?: unknown;
+      };
+
+      if (res.ok && typeof data.reply === 'string' && data.reply.trim()) {
+        setFallbackStatus('none');
+        setSession((prev) => ({
+          ...prev,
+          turnCount: prev.turnCount + 1,
+          lastResponseKey: 'gemini_reply',
+        }));
+        setEntries((prev) => [
+          ...prev,
+          {
+            id: `a-${stamp}`,
+            role: 'assistant',
+            aiText: data.reply as string,
+            source: 'gemini',
+          },
+        ]);
+      } else {
+        const nextStatus: FallbackStatus =
+          data.error === 'missing_key' || res.status === 503
+            ? 'not_configured'
+            : data.error === 'rate_limit' || res.status === 429
+              ? 'rate_limit'
+              : 'unavailable';
+        appendLocalFallback(stamp, trimmed, nextStatus);
+      }
+    } catch {
+      if (controller.signal.aborted) return;
+      appendLocalFallback(stamp, trimmed, 'unavailable');
+    } finally {
+      if (abortRef.current === controller) {
+        abortRef.current = null;
+        setIsLoading(false);
+      }
+    }
   };
 
   const placeholder =
@@ -151,6 +301,15 @@ export function ScamSafetyChat({ lang }: ScamSafetyChatProps) {
     }
     return -1;
   })();
+
+  const statusText =
+    fallbackStatus === 'not_configured'
+      ? c.statusNotConfigured
+      : fallbackStatus === 'rate_limit'
+        ? c.statusRateLimit
+        : fallbackStatus === 'unavailable'
+          ? c.statusUnavailable
+          : '';
 
   return (
     <div className="floating-chat-root">
@@ -234,6 +393,12 @@ export function ScamSafetyChat({ lang }: ScamSafetyChatProps) {
             </div>
           )}
 
+          {statusText && (
+            <div className="fc-status-note" role="status">
+              {statusText}
+            </div>
+          )}
+
           <div ref={scrollBodyRef} className="fc-body">
             {session.path === 'menu' && !hasConversation && (
               <div className="fc-menu">
@@ -278,10 +443,19 @@ export function ScamSafetyChat({ lang }: ScamSafetyChatProps) {
                     );
                   }
 
+                  if (entry.source === 'gemini' && entry.aiText) {
+                    return (
+                      <div key={entry.id} className="ask-msg ask-msg-assistant">
+                        <span className="ask-msg-sender">{c.botAi}</span>
+                        <p className="fc-ai-text">{entry.aiText}</p>
+                      </div>
+                    );
+                  }
+
                   const reply = entry.reply;
                   if (!reply) return null;
                   const showOptions =
-                    index === lastBotIndex && reply.options.length > 0;
+                    index === lastBotIndex && reply.options.length > 0 && !isLoading;
 
                   return (
                     <div key={entry.id} className="ask-msg ask-msg-assistant">
@@ -307,6 +481,13 @@ export function ScamSafetyChat({ lang }: ScamSafetyChatProps) {
                     </div>
                   );
                 })}
+
+                {isLoading && (
+                  <div className="ask-msg ask-msg-assistant fc-loading" role="status">
+                    <span className="ask-msg-sender">{c.botAi}</span>
+                    <p>{c.thinking}</p>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -318,24 +499,32 @@ export function ScamSafetyChat({ lang }: ScamSafetyChatProps) {
                 type="text"
                 className="ask-input"
                 value={draft}
+                maxLength={MAX_CHAT_CHARS + 40}
                 placeholder={placeholder}
                 aria-label={c.inputAria}
+                disabled={isLoading}
                 onChange={(e) => {
                   setDraft(e.target.value);
-                  if (showEmptyHint) setShowEmptyHint(false);
+                  if (hint !== 'none') setHint('none');
                 }}
               />
               <button
                 type="submit"
                 className="btn btn-primary btn-sm ask-send"
+                disabled={isLoading}
               >
                 {c.send}
               </button>
             </form>
 
-            {showEmptyHint && (
+            {hint === 'empty' && (
               <p className="ask-hint" role="alert">
                 {c.emptyHint}
+              </p>
+            )}
+            {hint === 'too_long' && (
+              <p className="ask-hint" role="alert">
+                {c.tooLongHint}
               </p>
             )}
 

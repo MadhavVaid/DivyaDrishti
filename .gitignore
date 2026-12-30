@@ -1,6 +1,13 @@
 node_modules
 dist
 dist-ssr
+.env
+.env.local
+.env.*.local
 *.local
+.vercel
 .vscode
 .DS_Store
+
+.vercel
+.env*

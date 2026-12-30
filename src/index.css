@@ -2543,3 +2543,24 @@ a:focus-visible {
   gap: 0.38rem;
   margin-top: 0.6rem;
 }
+
+/* ---------- Gemini AI status & loading states ---------- */
+
+.fc-status-note {
+  padding: 0.45rem 1rem;
+  font-size: 0.74rem;
+  line-height: 1.38;
+  background: var(--medium-soft);
+  border-bottom: 1px solid var(--medium-border);
+  color: var(--medium-ink);
+  flex-shrink: 0;
+}
+
+.fc-ai-text {
+  white-space: pre-wrap;
+}
+
+.fc-loading p {
+  color: var(--ink-muted);
+  font-style: italic;
+}

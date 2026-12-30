@@ -85,24 +85,34 @@ export function createInitialSession(): ChatSession {
 export const CHAT_CHROME = {
   en: {
     title: 'Scam Safety Chat',
-    badge: 'Local guide',
-    menuIntro: 'Choose what fits your situation — I’ll guide you step by step.',
+    badge: 'AI + local guide',
+    menuIntro:
+      'Choose a path or ask an open-ended question. Chatbot messages are sent to Google Gemini to generate replies — never paste real OTPs, PINs, passwords, or full card details.',
     switchPath: 'Switch path',
     startOver: 'Start over',
     clear: 'Clear',
     minimise: 'Minimise',
     close: 'Close',
-    placeholderMenu: 'Choose a path above or type a question…',
+    placeholderMenu: 'Choose a path or ask a safety question…',
     placeholderLearn: 'Ask about OTPs, UPI, phishing, jobs, links…',
     placeholderReceived: 'Tell me what happened (no real OTPs/PINs)…',
     placeholderLink: 'Tell me what happened after opening it…',
     send: 'Send',
     emptyHint: 'Type a short message or pick one of the choices above.',
+    tooLongHint: 'Please keep your question under 600 characters.',
     you: 'You',
-    bot: 'Safety guide',
-    hiddenSensitive: '[Sensitive details hidden — not repeated or stored]',
+    bot: 'Local guide',
+    botAi: 'AI guide (Gemini)',
+    thinking: 'Getting a response…',
+    statusNotConfigured:
+      'AI chat isn’t configured yet — showing local safety guidance instead.',
+    statusRateLimit:
+      'AI chat is busy right now — showing local safety guidance instead.',
+    statusUnavailable:
+      'Couldn’t reach AI chat right now — showing local safety guidance instead.',
+    hiddenSensitive: '[Sensitive details hidden — not sent, repeated, or stored]',
     disclaimer:
-      'General safety guidance only — cannot verify senders, guarantee outcomes, or replace official bank support.',
+      'Chatbot messages are sent to Google Gemini when configured (local fallback otherwise). Cannot verify senders or guarantee outcomes. The separate message checker stays on your device.',
     pathLabels: {
       menu: 'Choose a path',
       learn: 'Learn about scams',
@@ -115,24 +125,34 @@ export const CHAT_CHROME = {
   },
   hi: {
     title: 'स्कैम सुरक्षा चैट',
-    badge: 'लोकल गाइड',
-    menuIntro: 'अपनी स्थिति के अनुसार एक विकल्प चुनें — मैं चरण-दर-चरण मदद करूँगा।',
+    badge: 'AI + लोकल गाइड',
+    menuIntro:
+      'एक रास्ता चुनें या अपना सवाल पूछें। चैटबॉट के संदेश उत्तर बनाने के लिए Google Gemini को भेजे जाते हैं — असली OTP, PIN, पासवर्ड या पूरी कार्ड जानकारी कभी न लिखें।',
     switchPath: 'रास्ता बदलें',
     startOver: 'फिर से शुरू करें',
     clear: 'साफ़ करें',
     minimise: 'छोटा करें',
     close: 'बंद करें',
-    placeholderMenu: 'ऊपर से चुनें या अपना सवाल लिखें…',
+    placeholderMenu: 'रास्ता चुनें या सुरक्षा सवाल लिखें…',
     placeholderLearn: 'OTP, UPI, फ़िशिंग, नौकरी, लिंक के बारे में पूछें…',
     placeholderReceived: 'क्या हुआ बताएं (असली OTP/PIN न लिखें)…',
     placeholderLink: 'लिंक खुलने के बाद क्या हुआ बताएं…',
     send: 'भेजें',
     emptyHint: 'एक छोटा संदेश लिखें या ऊपर दिए गए विकल्पों में से चुनें।',
+    tooLongHint: 'कृपया अपना सवाल 600 अक्षरों से कम रखें।',
     you: 'आप',
-    bot: 'सुरक्षा गाइड',
-    hiddenSensitive: '[संवेदनशील जानकारी छिपाई गई — दोहराई या सहेजी नहीं गई]',
+    bot: 'लोकल गाइड',
+    botAi: 'AI गाइड (Gemini)',
+    thinking: 'उत्तर तैयार हो रहा है…',
+    statusNotConfigured:
+      'AI चैट अभी कॉन्फ़िगर नहीं है — स्थानीय सुरक्षा सलाह दिखाई जा रही है।',
+    statusRateLimit:
+      'AI चैट अभी व्यस्त है — स्थानीय सुरक्षा सलाह दिखाई जा रही है।',
+    statusUnavailable:
+      'AI चैट से संपर्क नहीं हो सका — स्थानीय सुरक्षा सलाह दिखाई जा रही है।',
+    hiddenSensitive: '[संवेदनशील जानकारी छिपाई गई — भेजी, दोहराई या सहेजी नहीं गई]',
     disclaimer:
-      'केवल सामान्य सुरक्षा सलाह — यह भेजने वाले की पुष्टि, गारंटी या आधिकारिक बैंक सपोर्ट का विकल्प नहीं है।',
+      'कॉन्फ़िगर होने पर चैट संदेश Google Gemini को जाते हैं (अन्यथा लोकल गाइड)। भेजने वाले की पुष्टि या गारंटी नहीं देता। अलग मैसेज चेकर हमेशा आपके डिवाइस पर ही चलता है।',
     pathLabels: {
       menu: 'विकल्प चुनें',
       learn: 'ठगी के बारे में जानें',
