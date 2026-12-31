@@ -38,6 +38,7 @@ import {
 } from './components/Icons';
 import { ReplySimulator } from './components/ReplySimulator';
 import { RiskGauge } from './components/RiskGauge';
+import { ScamPlaybook } from './components/ScamPlaybook';
 import { ScamSafetyChat } from './components/ScamSafetyChat';
 import { ScreenshotUpload } from './components/ScreenshotUpload';
 
@@ -1121,6 +1122,8 @@ function App() {
                   />
                 </div>
               </section>
+
+              <ScamPlaybook result={result} lang={lang} />
 
               <div className="compact-tools-grid">
                 <section
