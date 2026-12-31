@@ -2544,3 +2544,240 @@ a:focus-visible {
   margin-top: 0.6rem;
 }
 
+
+/* ---------- Screenshot OCR Upload ---------- */
+
+.ocr-section {
+  margin-top: 1.1rem;
+  padding-top: 1rem;
+  border-top: 1px dashed var(--border-strong);
+  display: grid;
+  gap: 0.65rem;
+}
+
+.ocr-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.ocr-lang-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.ocr-lang-label {
+  font-size: 0.8rem;
+  font-weight: 550;
+  color: var(--ink-muted);
+}
+
+.ocr-lang-select {
+  padding: 0.32rem 0.55rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: 0.8rem;
+  cursor: pointer;
+}
+
+.ocr-lang-select:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+.ocr-dropzone {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 0.95rem;
+  border-radius: var(--radius-sm);
+  border: 1px dashed var(--border-strong);
+  background: var(--bg);
+  color: var(--ink-secondary);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background-color 0.14s ease;
+}
+
+.ocr-dropzone:hover,
+.ocr-dropzone-active {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.ocr-dropzone:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+.ocr-drop-icon {
+  width: 1.35rem;
+  height: 1.35rem;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.ocr-drop-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 0.1rem;
+  min-width: 0;
+}
+
+.ocr-drop-copy strong {
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.ocr-drop-copy span {
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+.ocr-file-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.85rem;
+  padding: 0.75rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-quote);
+}
+
+.ocr-thumb {
+  width: 60px;
+  height: 60px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid var(--border);
+  background: var(--surface-muted);
+  flex-shrink: 0;
+}
+
+.ocr-file-info {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 0.45rem;
+}
+
+.ocr-file-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ocr-file-name {
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ocr-file-size {
+  font-size: 0.74rem;
+  color: var(--ink-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.ocr-progress-wrap {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.ocr-progress-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  color: var(--ink-secondary);
+}
+
+.ocr-pct {
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-text);
+}
+
+.ocr-progress-track {
+  width: 100%;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.ocr-progress-fill {
+  height: 100%;
+  background: var(--accent);
+  transition: width 0.2s ease-out;
+}
+
+.ocr-file-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.ocr-status {
+  margin: 0;
+  padding: 0.55rem 0.8rem;
+  border-radius: 4px;
+  font-size: 0.82rem;
+  line-height: 1.45;
+  border: 1px solid transparent;
+}
+
+.ocr-status-ok {
+  background: var(--low-soft);
+  border-color: var(--low-border);
+  color: var(--low);
+}
+
+.ocr-status-warn {
+  background: var(--medium-soft);
+  border-color: var(--medium-border);
+  color: var(--medium-ink);
+}
+
+.ocr-status-err {
+  background: var(--high-soft);
+  border-color: var(--high-border);
+  color: var(--high);
+}
+
+.ocr-privacy {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.76rem;
+  color: var(--ink-muted);
+}
+
+@media (max-width: 640px) {
+  .ocr-toolbar {
+    align-items: flex-start;
+  }
+
+  .ocr-toolbar .btn {
+    width: 100%;
+  }
+
+  .ocr-lang-row {
+    width: 100%;
+    justify-content: space-between;
+  }
+}

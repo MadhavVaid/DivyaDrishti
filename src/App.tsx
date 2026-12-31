@@ -39,6 +39,7 @@ import {
 import { ReplySimulator } from './components/ReplySimulator';
 import { RiskGauge } from './components/RiskGauge';
 import { ScamSafetyChat } from './components/ScamSafetyChat';
+import { ScreenshotUpload } from './components/ScreenshotUpload';
 
 type Screen = 'home' | 'input' | 'checking' | 'result';
 type Theme = 'light' | 'dark';
@@ -172,6 +173,8 @@ function App() {
     'idle',
   );
   const [loadedSampleId, setLoadedSampleId] = useState<string | null>(null);
+  const [ocrSourceActive, setOcrSourceActive] = useState(false);
+  const [ocrResetToken, setOcrResetToken] = useState(0);
 
   const checkTimerRef = useRef<number | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -319,6 +322,8 @@ function App() {
     if (typeof prefill === 'string') {
       setMessage(prefill);
       setLoadedSampleId(null);
+      setOcrSourceActive(false);
+      setOcrResetToken((n) => n + 1);
     }
     setScreen('input');
   };
@@ -412,6 +417,8 @@ function App() {
     setClipboardNote('');
     setInputFeedback(null);
     setLoadedSampleId(null);
+    setOcrSourceActive(false);
+    setOcrResetToken((n) => n + 1);
     setCopyStatus('idle');
     setScreen('input');
   };
@@ -432,6 +439,8 @@ function App() {
     clearPendingCheck();
     setMessage(sampleText);
     setLoadedSampleId(sampleId);
+    setOcrSourceActive(false);
+    setOcrResetToken((n) => n + 1);
     setClipboardNote(t.sampleLoadedNote);
     setInputFeedback(null);
     textareaRef.current?.focus();
@@ -816,9 +825,25 @@ function App() {
                     </div>
                   )}
 
+                  <ScreenshotUpload
+                    lang={lang}
+                    resetToken={ocrResetToken}
+                    onTextExtracted={(extracted) => {
+                      setMessage(extracted);
+                      setLoadedSampleId(null);
+                      setClipboardNote('');
+                      setInputFeedback(null);
+                      setOcrSourceActive(true);
+                      textareaRef.current?.focus();
+                    }}
+                    onCleared={() => {
+                      setOcrSourceActive(false);
+                    }}
+                  />
+
                   <div className="form-actions">
                     <button type="submit" className="btn btn-primary btn-lg">
-                      {t.checkMessageBtn}
+                      {ocrSourceActive ? t.checkThisTextBtn : t.checkMessageBtn}
                       <ArrowRightIcon className="btn-icon" />
                     </button>
                     <button
@@ -829,9 +854,11 @@ function App() {
                         setLoadedSampleId(null);
                         setClipboardNote('');
                         setInputFeedback(null);
+                        setOcrSourceActive(false);
+                        setOcrResetToken((n) => n + 1);
                         textareaRef.current?.focus();
                       }}
-                      disabled={!message && !inputFeedback}
+                      disabled={!message && !inputFeedback && !ocrSourceActive}
                     >
                       {t.clearTextBtn}
                     </button>
